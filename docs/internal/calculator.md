@@ -89,19 +89,13 @@ so a month-first start (`nov 19 11pm ET`) is claimed only by a complete
 answer (not a preview of a half-typed word) or by a clock being typed after
 the date. A digit counts only after the longest date, so the year in
 `nov 19 2026 notes` is not read as a clock; file names stay in search.
-A leading `noon`/`midnight` is claimed only before an operator, a known
-place (which may have several words, up to `to`/`in`/`as`), or a keyword and
-a known place. That rule decides such queries alone, so `midnight commander`
-and `midnight in the garden` stay in search despite the generic ` in ` gate.
 
 Explicit abbreviations and `utc±H[:MM]` offsets (also written sign first,
 `+5:30 gmt`) remain fixed offsets; ambiguous abbreviations take their
 common English meaning (`IST` India,
 `CST`/`AST` North America, `BST` Britain). The city table holds only major
 places. Several cities may share a Windows key; the first one for a key
-labels the system timezone. Current-time phrases (`time in tokyo`) are
-claimed only when the place resolves, so app names such as `screen time`
-still reach the app provider. Named places, supported IANA
+labels the system timezone. Named places, supported IANA
 identities, and matching Windows zone names use Windows rules. Native lookup
 keeps at most four resolved definitions per thread for 60 seconds, avoiding
 repeated enumeration without retaining the entire zone database or polling.

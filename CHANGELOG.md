@@ -18,12 +18,9 @@ yet included in a published package.
 - Accept numeric dates (`25-12-26`, `25/12/2026`) and two-digit years
   (`25 dec 26`) in date calculations and timezone conversions. Numeric dates
   are read day first.
-- Accept `noon` and `midnight` as clock times (`noon ist to cst`) and
-  `+ 1:30` or `+ 1h30m` as clock offsets.
-- Show the current time in a place (`time in tokyo`, `tokyo time`) and the
-  local time elsewhere (`3pm in tokyo`), and allow a date before the clock
-  without `at`, day or month first (`25-12-26 9am utc to ist`,
-  `nov 19 11pm ET`).
+- Accept `+ 1:30` and `+ 1h30m` as clock offsets.
+- Allow a date before the clock without `at`, day or month first
+  (`25-12-26 9am utc to ist`, `nov 19 11pm ET`).
 - Convert UTC offsets (`utc+3`, `gmt-8`, `utc+5:30`, or sign first as
   `+5:30 gmt`) and more timezone abbreviations, including `HKT`, `EEST`,
   `NZDT`, `HST`, `AKST`, `AST`, `AWST`, `ACST`, `PKT`, `NPT`, `WIB`, `SAST`,

@@ -66,8 +66,7 @@ A date alone shows its weekday. Durations move it (`1 jan 2026 + 30 days`,
 `2 weeks before 25 dec 2026`), and two dates give the days between them
 (`1 jan 2026 to 10 nov 2026`, `15 aug 2000 to now`). `days until 25 december`
 and `days since 1 jan` count to the next or from the most recent occurrence
-when the year is omitted. `noon` and `midnight` work as clock times
-(`noon ist to cst`), and clock offsets accept `+ 1:30` and `+ 1h30m`.
+when the year is omitted. Clock offsets accept `+ 1:30` and `+ 1h30m`.
 
 Press `Enter` to copy a calculator result. Currency cards round for display;
 the clipboard keeps the engine value before currency display rounding. Rates
@@ -102,9 +101,7 @@ names such as `America/New_York`, major cities, single-timezone countries
 time. Explicit abbreviations such as `EST` retain their fixed offsets, as do
 `utc+3`, `gmt-8`, and `utc+5:30`, also written sign first as `+5:30 gmt`.
 A date may lead the clock with or without `at`, day or month first
-(`25-12-26 9am utc to ist`, `nov 19 11pm ET`). `3pm in tokyo` shows the
-local 3 PM in Tokyo, and `time in tokyo`, `now in tokyo`, or `tokyo time`
-show the current time there.
+(`25-12-26 9am utc to ist`, `nov 19 11pm ET`).
 
 Months and whole days use the local calendar, while hours, minutes and
 seconds are elapsed durations: `in 1 day` and `in 24 hours`
