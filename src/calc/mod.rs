@@ -205,9 +205,6 @@ fn is_candidate(input: &str) -> bool {
             || lower.starts_with("in ")
             || lower.starts_with("now ")
             || lower.starts_with("days ")
-            || lower.ends_with(" time")
-            || (matches!(c, 'n' | 'N' | 'm' | 'M')
-                && time::named_clock_syntax(&lower) == Some(true))
             || (c.is_ascii_alphabetic()
                 && (grammar::split_conversion(input).is_some()
                     || lower
@@ -321,7 +318,7 @@ impl CommandProvider for CalcProvider {
     /// names still fall through to the app provider.
     fn auto_claim(&self, query: &str) -> bool {
         let trimmed = query.trim();
-        if trimmed.is_empty() || time::named_clock_syntax(trimmed) == Some(false) {
+        if trimmed.is_empty() {
             return false;
         }
         if !is_candidate(trimmed) {
@@ -574,7 +571,7 @@ mod tests {
     }
 
     #[test]
-    fn calendar_dates_and_named_clocks() {
+    fn calendar_dates_and_clock_offsets() {
         let provider = isolated_provider();
         for (query, expected) in [
             ("1 jan 2000 + 30 days", "Monday, January 31, 2000"),
@@ -592,8 +589,6 @@ mod tests {
                 "25/12/26 at 9am utc to ist",
                 "December 25, 2026, 2:30 PM IST",
             ),
-            ("noon ist to cst", "12:30 AM CST"),
-            ("midnight utc to ist", "5:30 AM IST"),
             ("12:30pm + 1:30", "2:00 PM"),
             ("12:30pm + 1h30m", "2:00 PM"),
         ] {
@@ -708,60 +703,30 @@ mod tests {
     }
 
     #[test]
-    fn named_clocks_are_claimed_with_clock_syntax() {
+    fn named_clocks_and_current_time_lookups_are_not_claimed() {
         let provider = isolated_provider();
-        for (query, expected) in [
-            ("noon + 1", "1:00 PM"),
-            ("noon+1", "1:00 PM"),
-            ("midnight + 1h30m", "1:30 AM"),
-            ("Midnight+1h30m", "1:30 AM"),
-            ("noon - 30 min", "11:30 AM"),
-            ("noon utc to ist", "5:30 PM IST"),
-        ] {
-            assert!(provider.auto_claim(query), "{query}");
-            assert_eq!(provider.search(query)[0].title, expected, "{query}");
-        }
-        assert!(provider.auto_claim("noon ist"));
-        assert!(provider.auto_claim("Midnight UTC"));
-        // Multiword places keep their spaces, as everywhere else.
-        for (spaced, compact) in [
-            ("noon new delhi", "noon newdelhi"),
-            ("Noon New Delhi", "noon newdelhi"),
-            ("midnight sao paulo", "midnight saopaulo"),
-            ("noon new york to london", "noon newyork to london"),
-        ] {
-            assert!(provider.auto_claim(spaced), "{spaced}");
-            assert!(provider.auto_claim(compact), "{compact}");
-            assert_eq!(
-                provider.search(spaced)[0].title,
-                provider.search(compact)[0].title,
-                "{spaced}"
-            );
-        }
-        // A keyword being typed after the place keeps the row steady.
-        for query in [
-            "noon in tokyo",
-            "midnight in new york",
-            "noon to ist",
-            "noon utc t",
-            "midnight sao paulo t",
-        ] {
-            assert!(provider.auto_claim(query), "{query}");
-        }
-        // Names that only start like a clock stay searches.
         for query in [
             "noon",
             "midnight",
+            "noon + 1",
+            "noon+1",
+            "midnight + 1h30m",
+            "noon ist",
+            "noon ist to cst",
+            "midnight utc to ist",
+            "noon new delhi",
+            "noon in tokyo",
             "midnight commander",
-            "noon notes 2",
-            "noonday 5",
-            "midnightist",
-            "noon new music",
             "midnight in the garden",
-            "noon to the moon",
+            "time in tokyo",
+            "current time in tokyo",
+            "now in tokyo",
+            "tokyo time",
+            "japan time",
         ] {
             assert!(!provider.auto_claim(query), "{query}");
         }
+        assert_empty_state(&provider, "3pm in tokyo");
     }
 
     #[cfg(windows)]

@@ -88,14 +88,6 @@ pub fn timezone_labels(input: &str) -> Option<(String, String)> {
         let (_, target_offset) = zone_from_utc(&target, utc)?;
         return Some((source.label(source_offset), target.label(target_offset)));
     }
-    if let Some(place) = current_time_zone(input) {
-        let utc = utc_now()?;
-        let source = resolve_zone(SYSTEM_TIMEZONE)?;
-        let target = resolve_zone(&place)?;
-        let (_, source_offset) = zone_from_utc(&source, utc)?;
-        let (_, target_offset) = zone_from_utc(&target, utc)?;
-        return Some((source.label(source_offset), target.label(target_offset)));
-    }
     let (from, to, from_offset, to_offset) = timezone_tokens(input)?;
     let source = resolve_zone(&from)?;
     let target = resolve_zone(&to)?;
@@ -106,14 +98,8 @@ pub fn timezone_labels(input: &str) -> Option<(String, String)> {
 /// 24-hour `(hour, minute)`. Requires a colon or an am/pm suffix — a bare
 /// number like `"5"` is deliberately rejected so this never collides with
 /// plain arithmetic (`"5 + 3"` must stay a calculator expression).
-/// `noon` and `midnight` name 12:00 PM and 12:00 AM.
 fn parse_clock(token: &str) -> Option<(u32, u32)> {
     let lower = token.to_lowercase();
-    match lower.as_str() {
-        "noon" => return Some((12, 0)),
-        "midnight" => return Some((0, 0)),
-        _ => {}
-    }
     let (digits, meridiem) = if let Some(d) = lower.strip_suffix("am") {
         (d, Some(false))
     } else if let Some(d) = lower.strip_suffix("pm") {
@@ -272,56 +258,6 @@ pub fn month_first_clock_started(input: &str) -> bool {
         })
 }
 
-/// For input starting with "noon" or "midnight", whether clock syntax
-/// follows: an operator ("noon+1"), a known place ("noon new delhi", which
-/// may run up to a conversion keyword), or a keyword and a known place
-/// ("noon in tokyo"). `None` when the input does not start with either name.
-/// This decides such input alone, so "midnight in the garden" is not claimed
-/// through its " in ".
-pub fn named_clock_syntax(input: &str) -> Option<bool> {
-    let input = input.trim();
-    let rest = ["noon", "midnight"].iter().find_map(|name| {
-        input
-            .get(..name.len())
-            .filter(|prefix| prefix.eq_ignore_ascii_case(name))
-            .map(|_| &input[name.len()..])
-    })?;
-    if rest.trim_start().starts_with(['+', '-']) {
-        return Some(true);
-    }
-    if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
-        return None; // "noonday", "midnightist"
-    }
-    let rest = rest.trim_start();
-    let keyword = rest.split_whitespace().find(|word| {
-        ["to", "in", "as"]
-            .iter()
-            .any(|keyword| word.eq_ignore_ascii_case(keyword))
-    });
-    // Byte offset of the keyword inside `rest`; it is a subslice of it.
-    let (place, target) = match keyword {
-        Some(word) => {
-            let start = word.as_ptr() as usize - rest.as_ptr() as usize;
-            (rest[..start].trim(), rest[start + word.len()..].trim())
-        }
-        None => (rest, ""),
-    };
-    if place.is_empty() {
-        return Some(!target.is_empty() && resolve_zone(target).is_some());
-    }
-    // A keyword still being typed ("noon utc t") keeps the place claimed.
-    let place = match place.rsplit_once(char::is_whitespace) {
-        Some((before, last))
-            if resolve_zone(place).is_none()
-                && ["t", "i", "a"].iter().any(|k| last.eq_ignore_ascii_case(k)) =>
-        {
-            before.trim_end()
-        }
-        _ => place,
-    };
-    Some(resolve_zone(place).is_some())
-}
-
 fn valid_date(year: i64, month: u32, day: u32) -> bool {
     (1..=9999).contains(&year)
         && (1..=12).contains(&month)
@@ -335,7 +271,6 @@ pub fn is_time_query(input: &str) -> bool {
     let lower = input.trim().to_ascii_lowercase();
     parse_leading_clock(input).is_some()
         || dates::is_date_query(&lower)
-        || current_time_zone(input).is_some()
         || (input.trim_start().starts_with(|c: char| c.is_ascii_digit()) && lower.contains(" at "))
         || lower
             .strip_prefix("in ")
@@ -366,43 +301,6 @@ fn leading_date(input: &str, current_year: i64) -> Option<((i64, u32, u32), &str
     })
 }
 
-/// "time in tokyo", "now in tokyo", or "tokyo time": the place whose current
-/// time is requested, if it is a known place or zone.
-fn current_time_zone(input: &str) -> Option<String> {
-    let lower = input.trim().to_ascii_lowercase();
-    let zone = ["current time in ", "time in ", "now in "]
-        .iter()
-        .find_map(|prefix| lower.strip_prefix(prefix))
-        .or_else(|| lower.strip_suffix(" time"))?
-        .trim();
-    (zone != SYSTEM_TIMEZONE && resolve_zone(zone).is_some()).then(|| zone.to_string())
-}
-
-fn utc_now() -> Option<CivilDateTime> {
-    let minutes = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs() / 60;
-    Some(minutes_date_time(i64::try_from(minutes).ok()?))
-}
-
-/// The current time in a place, with a day note when its date differs from
-/// the local date. The subtitle is that place's full date.
-fn parse_current_time(input: &str) -> Option<EvalResult> {
-    let zone = resolve_zone(&current_time_zone(input)?)?;
-    let (local, offset) = zone_from_utc(&zone, utc_now()?)?;
-    let (year, month, day, _, _) = native::local_now();
-    let there = days_from_civil(i64::from(local.0), local.1, local.2);
-    let here = days_from_civil(i64::from(year), month, day);
-    Some(EvalResult {
-        expression: format_date(there),
-        value: format!(
-            "{}{} {}",
-            format_clock(i64::from(local.3) * 60 + i64::from(local.4)),
-            day_note(there - here),
-            zone.abbreviation(offset)
-        ),
-        copy_value: None,
-    })
-}
-
 fn parse_zoned_clock(input: &str) -> Option<ParsedZonedClock> {
     let input = input.trim();
     let lower = input.to_ascii_lowercase();
@@ -429,9 +327,6 @@ fn parse_zoned_clock(input: &str) -> Option<ParsedZonedClock> {
     let ((hour, minute), rest) = parse_leading_clock(clock_input)?;
     let (from_token, to_token) = if let Some((from, to)) = grammar::split_conversion(rest) {
         (from.to_string(), to.to_string())
-    } else if let (target, true) = grammar::parse_keyword_then_target(rest) {
-        // "3pm in tokyo": the local clock, shown in another place.
-        (SYSTEM_TIMEZONE.to_string(), target)
     } else {
         (rest.to_string(), SYSTEM_TIMEZONE.to_string())
     };
@@ -617,7 +512,6 @@ pub fn convert(input: &str) -> Option<EvalResult> {
     parse_clock_arithmetic(input)
         .or_else(|| parse_timezone_difference(input))
         .or_else(|| parse_timezone_conversion(input))
-        .or_else(|| parse_current_time(input))
         .or_else(|| parse_date_arithmetic(input))
         .or_else(|| dates::parse_date_math(input))
         .or_else(|| clock_literal(input))
@@ -824,30 +718,42 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn shows_a_local_clock_or_the_current_time_elsewhere() {
-        let in_tokyo = convert("3pm in tokyo").unwrap();
-        assert!(in_tokyo.expression.starts_with("3:00 PM"));
-        assert!(in_tokyo.value.ends_with("JST"));
+    fn explicit_zone_conversion_with_in_still_works_while_removed_lookups_return_none() {
         assert_eq!(
             convert("3pm ist in tokyo").unwrap().value,
             convert("3pm ist to tokyo").unwrap().value
         );
         for query in [
+            "3pm in tokyo",
             "time in tokyo",
             "now in tokyo",
             "current time in tokyo",
             "tokyo time",
             "Tokyo Time",
             "japan time",
+            "time in utc",
+            "noon",
+            "midnight",
+            "noon ist to cst",
+            "noon + 1",
+            "midnight + 1h30m",
+            "screen time",
+            "time in narnia",
+            "prime time",
         ] {
-            let result = convert(query).unwrap_or_else(|| panic!("{query}"));
-            assert!(result.value.ends_with(" JST"), "{query}: {}", result.value);
-            assert!(timezone_labels(query).is_some(), "{query}");
-        }
-        assert!(convert("time in utc").unwrap().value.ends_with(" UTC"));
-        for query in ["screen time", "time in narnia", "prime time"] {
-            assert!(!is_time_query(query), "{query}");
             assert!(convert(query).is_none(), "{query}");
+            assert!(timezone_labels(query).is_none(), "{query}");
+        }
+        for query in [
+            "time in tokyo",
+            "now in tokyo",
+            "current time in tokyo",
+            "tokyo time",
+            "noon ist to cst",
+            "noon + 1",
+            "midnight + 1h30m",
+        ] {
+            assert!(!is_time_query(query), "{query}");
         }
     }
 
